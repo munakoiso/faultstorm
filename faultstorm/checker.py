@@ -32,7 +32,7 @@ def _fmt_ts(ts: float) -> str:
 def _compute_interval_availability(
     write_invoke_times: List[float],
     ok_write_times: List[float],
-    interval: float = 0.1,
+    interval: float,
 ) -> float:
     """Compute write availability using time-interval bucketing.
 
@@ -46,7 +46,7 @@ def _compute_interval_availability(
     Args:
         write_invoke_times: Timestamps of all write invocations.
         ok_write_times: Timestamps of all successful writes.
-        interval: Interval length in seconds (default 0.1 s)
+        interval: Interval length in seconds.
 
     Returns:
         Availability as a float in [0.0, 1.0].  Returns 0.0 when there
@@ -162,7 +162,9 @@ def _log_problem_intervals(
 
 
 def check_consistency(
-    operations_log: str, expected_nodes: Optional[Iterable[str]] = None
+    operations_log: str,
+    expected_nodes: Optional[Iterable[str]] = None,
+    availability_interval: float = 0.1,
 ) -> CheckResult:
     """Check data consistency from an operations log.
 
@@ -182,17 +184,21 @@ def check_consistency(
     - recovered = union((final_read[node] ∩ attempted) - successful_adds)
 
     Write availability is computed using time-interval bucketing: the time
-    from the first write attempt to the last is divided into 0.1 s intervals,
+    from the first write attempt to the last is divided into configurable intervals,
     and the cluster is considered available in a given interval if at least
     one successful write occurred during that interval.
 
     Args:
         operations_log: Path to the operations log file
         expected_nodes: Nodes that must each have a successful final read
+        availability_interval: Interval length in seconds (default 0.1 s; must be positive)
 
     Returns:
         CheckResult with validation details
     """
+    if not math.isfinite(availability_interval) or availability_interval <= 0:
+        raise ValueError("availability_interval must be a positive finite number")
+
     attempted: Set[int] = set()  # All values we tried to write (INVOKE)
     successful: Set[int] = set()  # Values confirmed written (OK)
     failed: Set[int] = set()  # Values confirmed NOT written (FAIL)
@@ -279,7 +285,9 @@ def check_consistency(
     successful_adds = len(successful)
     failed_adds = len(failed)
 
-    write_availability = _compute_interval_availability(write_invoke_times, ok_write_times)
+    write_availability = _compute_interval_availability(
+        write_invoke_times, ok_write_times, availability_interval
+    )
 
     # Log time intervals where problematic writes were attempted.
     if value_to_invoke_ts:

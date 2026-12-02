@@ -138,7 +138,11 @@ class TestRunner:
 
         # Check results
         logger.info("Checking consistency...")
-        result = check_consistency(self.config.operations_log, self.config.db_nodes)
+        result = check_consistency(
+            self.config.operations_log,
+            self.config.db_nodes,
+            availability_interval=self.config.availability_interval,
+        )
 
         return result
 

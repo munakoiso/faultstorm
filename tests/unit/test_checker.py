@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from faultstorm.checker import check_consistency
 
 
@@ -63,3 +65,31 @@ def test_missing_node_read_fails_validation(tmp_path):
 
     assert not result.valid
     assert result.errors == "No successful reads from: db2"
+
+
+def test_availability_interval_can_be_configured(tmp_path):
+    operations_log = tmp_path / "operations.log"
+    events = [
+        {"type": "invoke", "action": "add", "value": 1, "timestamp": 0.0},
+        {"type": "ok", "action": "add", "value": 1, "timestamp": 0.2},
+        {"type": "invoke", "action": "add", "value": 2, "timestamp": 1.0},
+        {"type": "ok", "action": "add", "value": 2, "timestamp": 1.2},
+        {"type": "invoke", "action": "add", "value": 3, "timestamp": 2.0},
+        {"type": "fail", "action": "add", "value": 3, "timestamp": 2.1},
+        {"type": "ok", "action": "read", "node": "db1", "value": [1, 2]},
+        {"type": "ok", "action": "read", "node": "db2", "value": [1, 2]},
+    ]
+    operations_log.write_text("".join(json.dumps(event) + "\n" for event in events))
+
+    default = check_consistency(str(operations_log), ["db1", "db2"])
+    one_second = check_consistency(str(operations_log), ["db1", "db2"], availability_interval=1.0)
+
+    assert default.valid and one_second.valid
+    assert default.write_availability == pytest.approx(0.1)
+    assert one_second.write_availability == 1.0
+
+
+@pytest.mark.parametrize("interval", [0, -1, float("inf"), float("nan")])
+def test_availability_interval_must_be_positive_and_finite(tmp_path, interval):
+    with pytest.raises(ValueError, match="availability_interval"):
+        check_consistency(str(tmp_path / "operations.log"), availability_interval=interval)

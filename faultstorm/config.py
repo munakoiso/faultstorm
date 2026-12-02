@@ -22,6 +22,7 @@ class TestConfig:
         read_phase_duration: How long to read for validation (seconds)
         add_interval: Delay between writes (seconds)
         read_interval: Delay between reads (seconds)
+        availability_interval: Interval length used for write availability (seconds)
         fault_active_duration: How long faults stay active per cycle (seconds)
         fault_pause_duration: How long to pause between fault cycles (seconds)
         fault_types: List of fault action names to use
@@ -43,6 +44,7 @@ class TestConfig:
     # Operation intervals (seconds)
     add_interval: float = 0.02
     read_interval: float = 1.0
+    availability_interval: float = 0.1
 
     # Application-side timeout for each DB operation (seconds).
     # If a single add/read does not complete within this time, the
